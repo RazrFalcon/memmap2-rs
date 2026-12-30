@@ -657,6 +657,40 @@ fn is_locked() -> bool {
     panic!("cannot get VmLck information")
 }
 
+#[cfg(target_os = "linux")]
+fn locked_bytes_at(address: usize) -> usize {
+    let smaps =
+        std::fs::read_to_string("/proc/self/smaps").expect("/proc/self/smaps should be available");
+    let lines: Vec<_> = smaps.lines().collect();
+    let address_range = |line: &str| {
+        let range = line.split_whitespace().next()?;
+        let (start, end) = range.split_once('-')?;
+        Some((
+            usize::from_str_radix(start, 16).ok()?,
+            usize::from_str_radix(end, 16).ok()?,
+        ))
+    };
+    let index = lines
+        .iter()
+        .position(|line| {
+            address_range(line).map_or(false, |(start, end)| start <= address && address < end)
+        })
+        .expect("mapping should appear in /proc/self/smaps");
+
+    lines[index + 1..]
+        .iter()
+        .take_while(|line| address_range(line).is_none())
+        .find_map(|line| {
+            line.strip_prefix("Locked:")?
+                .split_whitespace()
+                .next()?
+                .parse::<usize>()
+                .ok()
+                .map(|kilobytes| kilobytes * 1024)
+        })
+        .expect("mapping should have a Locked value in /proc/self/smaps")
+}
+
 #[test]
 #[cfg(unix)]
 fn lock() {
@@ -997,6 +1031,16 @@ fn test_lock_unlock_non_page_aligned_offset() {
 
     let mmap = unsafe { MmapOptions::new().offset(1).len(4096).map(&file).unwrap() };
 
+    #[cfg(target_os = "linux")]
+    let address = mmap.as_ptr() as usize;
+    #[cfg(target_os = "linux")]
+    assert_eq!(locked_bytes_at(address), 0);
+
     mmap.lock().unwrap();
+    #[cfg(target_os = "linux")]
+    assert!(locked_bytes_at(address) > 0);
+
     mmap.unlock().unwrap();
+    #[cfg(target_os = "linux")]
+    assert_eq!(locked_bytes_at(address), 0);
 }
