@@ -972,13 +972,9 @@ fn test_advice_out_of_bounds() {
 fn test_advice_range_exact_end() {
     let mmap = MmapMut::map_anon(128).unwrap();
 
-    assert!(mmap
-        .advise_range(Advice::Random, 100, 28)
-        .is_ok());
+    assert!(mmap.advise_range(Advice::Random, 100, 28).is_ok());
 
-    assert!(mmap
-        .advise_range(Advice::Random, 100, 29)
-        .is_err());
+    assert!(mmap.advise_range(Advice::Random, 100, 29).is_err());
 }
 
 #[test]
@@ -999,13 +995,7 @@ fn test_lock_unlock_non_page_aligned_offset() {
 
     file.set_len(8192).unwrap();
 
-    let mmap = unsafe {
-        MmapOptions::new()
-            .offset(1)
-            .len(4096)
-            .map(&file)
-            .unwrap()
-    };
+    let mmap = unsafe { MmapOptions::new().offset(1).len(4096).map(&file).unwrap() };
 
     mmap.lock().unwrap();
     mmap.unlock().unwrap();
