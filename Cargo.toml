@@ -1,6 +1,6 @@
 [package]
 name = "memmap2"
-version = "0.9.11"
+version = "0.9.12"
 authors = [
     "Dan Burkert <dan@danburkert.com>",
     "Yevhenii Reizner <razrfalcon@gmail.com>",
@@ -22,4 +22,3 @@ libc = "0.2.151"
 
 [dev-dependencies]
 tempfile = "3"
-owning_ref = "0.4.1"
