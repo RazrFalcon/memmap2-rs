@@ -525,20 +525,28 @@ fn raw_read_only() {
     assert_eq!(unsafe { std::ptr::read(mmap.as_ptr()) }, b'a');
 }
 
-/// Something that relies on StableDeref
+/// Checks that `Mmap` and `MmapMut` implement `StableDeref` and that moving
+/// them into a `Box` leaves their bytes at the same address.
 #[test]
 #[cfg(feature = "stable_deref_trait")]
-fn owning_ref() {
+fn stable_deref() {
+    fn move_into_box<T>(owner: T) -> Box<T>
+    where
+        T: stable_deref_trait::StableDeref<Target = [u8]>,
+    {
+        let ptr = owner.as_ptr();
+        let owner = Box::new(owner);
+        assert_eq!(ptr, owner.as_ptr());
+        owner
+    }
+
     let mut map = MmapMut::map_anon(128).unwrap();
     map[10] = 42;
-    let owning = owning_ref::OwningRef::new(map);
-    let sliced = owning.map(|map| &map[10..20]);
-    assert_eq!(42, sliced[0]);
+    let map = move_into_box(map);
+    assert_eq!(42, map[10]);
 
-    let map = sliced.into_owner().make_read_only().unwrap();
-    let owning = owning_ref::OwningRef::new(map);
-    let sliced = owning.map(|map| &map[10..20]);
-    assert_eq!(42, sliced[0]);
+    let map = move_into_box(map.make_read_only().unwrap());
+    assert_eq!(42, map[10]);
 }
 
 #[test]
